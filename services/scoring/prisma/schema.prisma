@@ -1,0 +1,77 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["scoring"]
+}
+
+model AnswerKeyVersion {
+  id        String   @id @default(uuid())
+  examId    String
+  shiftId   String
+  version   Int
+  answers   Json
+  dropped   Int[]
+  reason    String?
+  createdAt DateTime @default(now())
+
+  @@schema("scoring")
+  @@unique([examId, shiftId, version])
+}
+
+model SheetScore {
+  id              String   @id @default(uuid())
+  sheetId         String
+  keyVersion      Int
+  rawMarks        Float
+  wrongCount      Int
+  normalisedMarks Float?
+  normVersion     Int?
+  objectKey       String
+  scoredAt        DateTime @default(now())
+
+  @@schema("scoring")
+  @@unique([sheetId, keyVersion])
+}
+
+model ResultRevision {
+  id          String   @id @default(uuid())
+  examId      String
+  revision    Int
+  reason      String
+  publishedAt DateTime?
+  announceAt  DateTime
+
+  @@schema("scoring")
+  @@unique([examId, revision])
+}
+
+model RescoreJob {
+  id         String   @id @default(uuid())
+  examId     String
+  keyVersion Int
+  cursor     Int      @default(0)
+  total      Int
+  sheetIds   String[]
+  status     String   @default("RUNNING")
+  updatedAt  DateTime @updatedAt
+
+  @@schema("scoring")
+}
+
+model MarkChangeAudit {
+  id          String   @id @default(uuid())
+  applicantId String
+  sheetId     String
+  revision    Int
+  oldMarks    Float
+  newMarks    Float
+  explanation String
+
+  @@schema("scoring")
+}

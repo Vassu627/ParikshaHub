@@ -1,0 +1,127 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["applications"]
+}
+
+model Applicant {
+  id              String   @id @default(uuid())
+  examId          String
+  fullName        String
+  dob             DateTime @db.Date
+  feeWaiver       Boolean  @default(false)
+  createdAt       DateTime @default(now())
+  payments        PaymentIntent[]
+
+  @@schema("applications")
+  @@index([examId])
+}
+
+model PaymentIntent {
+  id                String   @id @default(uuid())
+  applicantId       String
+  applicant         Applicant @relation(fields: [applicantId], references: [id])
+  idempotencyKey    String   @unique
+  purpose           PaymentPurpose @default(EXAM_FEE)
+  amountPaise       Int
+  status            PaymentStatus @default(PENDING)
+  gatewayPaymentId  String?  @unique
+  succeededAt       DateTime?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+  callbacks         PaymentCallback[]
+  objection         Objection?
+
+  @@schema("applications")
+  @@index([applicantId])
+  @@index([purpose])
+}
+
+model Objection {
+  id               String   @id @default(uuid())
+  applicantId      String
+  examId           String
+  questionNumber   Int
+  paymentIntentId  String   @unique
+  paymentIntent    PaymentIntent @relation(fields: [paymentIntentId], references: [id])
+  status           ObjectionStatus @default(PAYMENT_PENDING)
+  refund           Refund?
+
+  @@schema("applications")
+  @@unique([applicantId, examId, questionNumber])
+  @@index([examId, status])
+}
+
+model Refund {
+  id               String   @id @default(uuid())
+  objectionId      String   @unique
+  objection        Objection @relation(fields: [objectionId], references: [id])
+  amountPaise      Int
+  status           RefundStatus @default(PENDING)
+  gatewayRefundId  String?  @unique
+  refundedAt       DateTime?
+  createdAt        DateTime @default(now())
+  callbacks        RefundCallback[]
+
+  @@schema("applications")
+}
+
+model RefundCallback {
+  id               String   @id @default(uuid())
+  refundId         String
+  refund           Refund @relation(fields: [refundId], references: [id])
+  gatewayEventId   String   @unique
+  payload          Json
+  receivedAt       DateTime @default(now())
+
+  @@schema("applications")
+}
+
+model PaymentCallback {
+  id               String   @id @default(uuid())
+  paymentIntentId  String
+  paymentIntent    PaymentIntent @relation(fields: [paymentIntentId], references: [id])
+  gatewayEventId   String   @unique
+  payload          Json
+  receivedAt       DateTime @default(now())
+
+  @@schema("applications")
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+
+  @@schema("applications")
+}
+
+enum PaymentPurpose {
+  EXAM_FEE
+  OBJECTION_FEE
+
+  @@schema("applications")
+}
+
+enum ObjectionStatus {
+  PAYMENT_PENDING
+  PENDING_REVIEW
+  UPHELD
+  REJECTED
+
+  @@schema("applications")
+}
+
+enum RefundStatus {
+  PENDING
+  COMPLETED
+  FAILED
+
+  @@schema("applications")
+}

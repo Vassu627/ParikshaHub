@@ -1,0 +1,59 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["ingest"]
+}
+
+model UploadSession {
+  id            String   @id @default(uuid())
+  batchId       String
+  districtHub   String
+  sheetId       String
+  bytesReceived Int      @default(0)
+  totalBytes    Int
+  contentHash   String?
+  objectKey     String?
+  status        UploadStatus @default(IN_PROGRESS)
+  completedAt   DateTime?
+
+  @@schema("ingest")
+  @@unique([batchId, sheetId])
+}
+
+model IngestedSheet {
+  id          String   @id @default(uuid())
+  sheetId     String   @unique
+  batchId     String
+  objectKey   String
+  contentHash String   @unique
+  districtHub String
+  ingestedAt  DateTime @default(now())
+
+  @@schema("ingest")
+}
+
+enum UploadStatus {
+  IN_PROGRESS
+  COMPLETED
+  FAILED
+  CORRUPT
+
+  @@schema("ingest")
+}
+
+model CorruptSheetReport {
+  id          String   @id @default(uuid())
+  sheetId     String
+  batchId     String
+  districtHub String
+  reportedAt  DateTime @default(now())
+
+  @@schema("ingest")
+  @@unique([sheetId, batchId])
+}

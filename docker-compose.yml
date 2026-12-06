@@ -1,0 +1,253 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: pariksha
+      POSTGRES_PASSWORD: pariksha
+      POSTGRES_DB: pariksha
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./infra/postgres/init-schemas.sql:/docker-entrypoint-initdb.d/01-schemas.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U pariksha"]
+      interval: 3s
+      timeout: 5s
+      retries: 10
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      retries: 10
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    environment:
+      RABBITMQ_DEFAULT_USER: pariksha
+      RABBITMQ_DEFAULT_PASS: pariksha
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 5s
+      retries: 12
+
+  payment-sim:
+    build:
+      context: .
+      dockerfile: simulators/payment-gateway/Dockerfile
+    environment:
+      PORT: "3101"
+      CALLBACK_URL: http://applications:3001/internal/payments/callback
+      REFUND_CALLBACK_URL: http://applications:3001/internal/refunds/callback
+      SCENARIO_FAST: "1"
+    ports:
+      - "3101:3101"
+    depends_on:
+      applications:
+        condition: service_started
+
+  applications:
+    build:
+      context: .
+      dockerfile: services/applications/Dockerfile
+    environment:
+      PORT: "3001"
+      DATABASE_URL: postgresql://pariksha:pariksha@postgres:5432/pariksha?schema=applications
+      RABBIT_URL: amqp://pariksha:pariksha@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      PAYMENT_SIM_URL: http://payment-sim:3101
+      TRACE_HEADER: x-correlation-id
+    ports:
+      - "3001:3001"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+
+  allocation:
+    build:
+      context: .
+      dockerfile: services/allocation/Dockerfile
+    environment:
+      PORT: "3002"
+      DATABASE_URL: postgresql://pariksha:pariksha@postgres:5432/pariksha?schema=allocation
+      RABBIT_URL: amqp://pariksha:pariksha@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+    ports:
+      - "3002:3002"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  ingest:
+    build:
+      context: .
+      dockerfile: services/ingest/Dockerfile
+    environment:
+      PORT: "3003"
+      DATABASE_URL: postgresql://pariksha:pariksha@postgres:5432/pariksha?schema=ingest
+      RABBIT_URL: amqp://pariksha:pariksha@rabbitmq:5672
+      STORAGE_DIR: /data/objects
+      S3_BUCKET: answer-sheets
+    ports:
+      - "3003:3003"
+    volumes:
+      - objectdata:/data/objects
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  scoring:
+    build:
+      context: .
+      dockerfile: services/scoring/Dockerfile
+    environment:
+      PORT: "3004"
+      DATABASE_URL: postgresql://pariksha:pariksha@postgres:5432/pariksha?schema=scoring
+      RABBIT_URL: amqp://pariksha:pariksha@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      RESULTS_URL: http://results:3005
+    ports:
+      - "3004:3004"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      results:
+        condition: service_started
+
+  gateway:
+    build:
+      context: .
+      dockerfile: services/gateway/Dockerfile
+    environment:
+      PORT: "3000"
+      APPLICATIONS_URL: http://applications:3001
+      ALLOCATION_URL: http://allocation:3002
+      INGEST_URL: http://ingest:3003
+      SCORING_URL: http://scoring:3004
+      RESULTS_URL: http://results:3005
+    ports:
+      - "3000:3000"
+    depends_on:
+      - applications
+      - allocation
+      - scoring
+      - results
+      - ingest
+
+  sms-sim:
+    build:
+      context: .
+      dockerfile: simulators/sms-vendor/Dockerfile
+    environment:
+      PORT: "3102"
+      SMS_DROP_RATE: "0.02"
+    ports:
+      - "3102:3102"
+
+  whatsapp-sim:
+    build:
+      context: .
+      dockerfile: simulators/whatsapp-vendor/Dockerfile
+    environment:
+      PORT: "3103"
+    ports:
+      - "3103:3103"
+
+  results:
+    build:
+      context: .
+      dockerfile: services/results/Dockerfile
+    environment:
+      PORT: "3005"
+      REDIS_URL: redis://redis:6379
+      RABBIT_URL: amqp://pariksha:pariksha@rabbitmq:5672
+    ports:
+      - "3005:3005"
+    depends_on:
+      redis:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker-notifications:
+    build:
+      context: .
+      dockerfile: workers/notifications/Dockerfile
+    environment:
+      RABBIT_URL: amqp://pariksha:pariksha@rabbitmq:5672
+      REDIS_URL: redis://redis:6379
+      SMS_SIM_URL: http://sms-sim:3102
+      WHATSAPP_SIM_URL: http://whatsapp-sim:3103
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      sms-sim:
+        condition: service_started
+      whatsapp-sim:
+        condition: service_started
+
+  worker-admit-cards:
+    build:
+      context: .
+      dockerfile: workers/admit-cards/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://pariksha:pariksha@postgres:5432/pariksha?schema=allocation
+      RABBIT_URL: amqp://pariksha:pariksha@rabbitmq:5672
+      STORAGE_DIR: /data/objects
+      S3_BUCKET: admit-cards
+      WORKER_NAME: admit-cards-1
+      ADMIT_SLEEP_MS: "100"
+    volumes:
+      - objectdata:/data/objects
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  worker-scoring:
+    build:
+      context: .
+      dockerfile: workers/scoring/Dockerfile
+    environment:
+      DATABASE_URL: postgresql://pariksha:pariksha@postgres:5432/pariksha?schema=scoring
+      RABBIT_URL: amqp://pariksha:pariksha@rabbitmq:5672
+      WORKER_NAME: scoring-1
+      SCORE_SLEEP_MS: "30"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    ports:
+      - "5173:80"
+    depends_on:
+      - gateway
+
+volumes:
+  pgdata:
+  objectdata:

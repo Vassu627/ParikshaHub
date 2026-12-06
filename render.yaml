@@ -1,0 +1,87 @@
+# Deploy ParikshaHub to Render (Blueprint). Set LIVE_PUBLIC_URL in README after first deploy.
+services:
+  - type: web
+    name: parikshahub-gateway
+    runtime: docker
+    dockerfilePath: ./services/gateway/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: PORT
+        value: 3000
+      - key: APPLICATIONS_URL
+        fromService:
+          name: parikshahub-applications
+          type: pserv
+          property: hostport
+      - key: ALLOCATION_URL
+        fromService:
+          name: parikshahub-allocation
+          type: pserv
+          property: hostport
+      - key: INGEST_URL
+        fromService:
+          name: parikshahub-ingest
+          type: pserv
+          property: hostport
+      - key: SCORING_URL
+        fromService:
+          name: parikshahub-scoring
+          type: pserv
+          property: hostport
+      - key: RESULTS_URL
+        fromService:
+          name: parikshahub-results
+          type: pserv
+          property: hostport
+
+  - type: pserv
+    name: parikshahub-applications
+    runtime: docker
+    dockerfilePath: ./services/applications/Dockerfile
+    dockerContext: .
+    envVars:
+      - fromGroup: parikshahub-data
+
+  - type: pserv
+    name: parikshahub-allocation
+    runtime: docker
+    dockerfilePath: ./services/allocation/Dockerfile
+    dockerContext: .
+    envVars:
+      - fromGroup: parikshahub-data
+
+  - type: pserv
+    name: parikshahub-ingest
+    runtime: docker
+    dockerfilePath: ./services/ingest/Dockerfile
+    dockerContext: .
+    envVars:
+      - fromGroup: parikshahub-data
+
+  - type: pserv
+    name: parikshahub-scoring
+    runtime: docker
+    dockerfilePath: ./services/scoring/Dockerfile
+    dockerContext: .
+    envVars:
+      - fromGroup: parikshahub-data
+
+  - type: pserv
+    name: parikshahub-results
+    runtime: docker
+    dockerfilePath: ./services/results/Dockerfile
+    dockerContext: .
+    envVars:
+      - fromGroup: parikshahub-data
+
+envVarGroups:
+  - name: parikshahub-data
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: RABBIT_URL
+        sync: false
+      - key: REDIS_URL
+        sync: false

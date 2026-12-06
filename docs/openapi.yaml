@@ -1,0 +1,64 @@
+openapi: 3.0.3
+info:
+  title: ParikshaHub API (gateway prefix /api)
+  version: 0.1.0
+paths:
+  /applications/health:
+    get:
+      summary: Health
+      responses:
+        "200":
+          description: OK
+  /applications/applicants:
+    post:
+      summary: Register applicant
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [examId, fullName, dob]
+              properties:
+                examId: { type: string }
+                fullName: { type: string }
+                dob: { type: string, format: date }
+                feeWaiver: { type: boolean }
+      responses:
+        "201":
+          description: Created
+  /applications/payments/initiate:
+    post:
+      summary: Create payment intent (idempotent)
+      responses:
+        "200":
+          description: Intent
+  /applications/payments/start-gateway:
+    post:
+      summary: Invoke payment simulator
+      responses:
+        "200":
+          description: OK
+        "504":
+          description: Gateway timeout (callbacks may still arrive)
+  /allocation/allocation/run:
+    post:
+      summary: Run deterministic seat allocation
+      responses:
+        "200":
+          description: Allocation result + checksum
+  /ingest/uploads/start:
+    post:
+      summary: Start or resume hub upload session
+  /applications/objections/file:
+    post:
+      summary: File objection (₹100 fee) and create payment intent
+  /applications/objections/adjudicate:
+    post:
+      summary: Uphold/reject objections; upheld triggers refund
+  /applications/objections/stats/{examId}:
+    get:
+      summary: Objection payment and refund counts
+  /scoring/keys/revise:
+    post:
+      summary: Publish revised answer key and enqueue rescore

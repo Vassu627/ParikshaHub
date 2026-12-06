@@ -1,0 +1,104 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["allocation"]
+}
+
+model Centre {
+  id              String @id
+  examId          String
+  districtId      String
+  shiftId         String
+  totalSeats      Int
+  groundFloorSeats Int
+  scribeSeats     Int
+  cancelled       Boolean @default(false)
+
+  allocations     SeatAllocation[]
+
+  @@schema("allocation")
+  @@index([examId, districtId, shiftId])
+}
+
+model CentreNotification {
+  id           String   @id @default(uuid())
+  applicantId  String
+  examId       String
+  kind         String
+  channel      String
+  sentAt       DateTime @default(now())
+
+  @@schema("allocation")
+  @@unique([applicantId, examId, kind, channel])
+}
+
+model CandidatePreference {
+  id                String   @id @default(uuid())
+  applicantId       String   @unique
+  examId            String
+  appliedAt         DateTime
+  districtPrefs     String[]
+  needsGroundFloor  Boolean  @default(false)
+  needsScribe       Boolean  @default(false)
+  allocation        SeatAllocation?
+
+  @@schema("allocation")
+  @@index([examId, appliedAt])
+}
+
+model AllocationRun {
+  id           String   @id @default(uuid())
+  examId       String
+  checksum     String
+  candidateCount Int
+  createdAt    DateTime @default(now())
+
+  @@schema("allocation")
+}
+
+model SeatAllocation {
+  id            String @id @default(uuid())
+  runId         String
+  applicantId   String @unique
+  centreId      String
+  centre        Centre @relation(fields: [centreId], references: [id])
+  candidate     CandidatePreference @relation(fields: [applicantId], references: [applicantId])
+  seatType      SeatType
+
+  @@schema("allocation")
+}
+
+enum SeatType {
+  STANDARD
+  GROUND_FLOOR
+  SCRIBE
+
+  @@schema("allocation")
+}
+
+model AdmitCardArtifact {
+  id           String   @id @default(uuid())
+  applicantId  String   @unique
+  version      Int
+  objectKey    String
+  status       AdmitCardStatus
+  invalid      Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@schema("allocation")
+}
+
+enum AdmitCardStatus {
+  QUEUED
+  GENERATING
+  READY
+  FAILED
+
+  @@schema("allocation")
+}

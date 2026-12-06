@@ -1,0 +1,25 @@
+{
+  "name": "parikshahub",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "services/*",
+    "workers/*",
+    "simulators/*",
+    "apps/*",
+    "tools/*"
+  ],
+  "scripts": {
+    "build": "npm run build -w @parikshahub/shared && npm run build --workspaces --if-present",
+    "dev": "docker compose up --build",
+    "up": "docker compose up --build",
+    "up:full": "docker compose up --build",
+    "test": "npm run test --workspaces --if-present",
+    "test:scenarios": "npm run scenario -- all",
+    "scenario": "npm run build -w @parikshahub/scenario-runner && npm run scenario -w @parikshahub/scenario-runner --",
+    "load-test": "npm run start -w @parikshahub/load-test"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

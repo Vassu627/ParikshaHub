@@ -1,0 +1,20 @@
+{
+  "name": "@parikshahub/worker-scoring",
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "@parikshahub/shared": "*",
+    "@prisma/client": "^6.1.0",
+    "amqplib": "^0.10.4"
+  },
+  "devDependencies": {
+    "@types/amqplib": "^0.10.5",
+    "@types/node": "^22.10.1",
+    "prisma": "^6.1.0",
+    "typescript": "^5.7.2"
+  }
+}

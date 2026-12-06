@@ -1,0 +1,10 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    "rootDir": "src",
+    "outDir": "dist",
+    "baseUrl": "../..",
+    "paths": { "@parikshahub/shared": ["packages/shared/dist/index.d.ts"] }
+  },
+  "include": ["src/**/*.ts"]
+}

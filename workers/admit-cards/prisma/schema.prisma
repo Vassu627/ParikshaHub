@@ -1,0 +1,32 @@
+generator client {
+  provider        = "prisma-client-js"
+  output          = "../generated/prisma"
+  previewFeatures = ["multiSchema"]
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  schemas  = ["allocation"]
+}
+
+model AdmitCardArtifact {
+  id           String   @id @default(uuid())
+  applicantId  String   @unique
+  version      Int
+  objectKey    String
+  status       AdmitCardStatus
+  invalid      Boolean  @default(false)
+  updatedAt    DateTime @updatedAt
+
+  @@schema("allocation")
+}
+
+enum AdmitCardStatus {
+  QUEUED
+  GENERATING
+  READY
+  FAILED
+
+  @@schema("allocation")
+}
