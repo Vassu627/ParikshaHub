@@ -84,6 +84,5 @@ Results remain readable from the results service when scoring is stopped (scenar
 - [docs/openapi.yaml](docs/openapi.yaml) — HTTP API sketch
 - [docs/operations.md](docs/operations.md) — admit release & result day numbers
 
-## Live URL & video
-
-_Add before submission: your Render gateway URL and a 3-minute walkthrough link._
+## Live video
+(https://www.loom.com/share/c1d7619feb604f5885f389d43cfc2865)
